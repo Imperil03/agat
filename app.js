@@ -74,7 +74,7 @@
     const improved = view.rows.filter(row => row[engine].change.kind === 'up').length;
     const appeared = view.rows.filter(row => row[engine].change.kind === 'appeared').length;
     let summary = `${number(improved)} запросов улучшили позиции, ещё ${number(appeared)} появились в выдаче.`;
-    if (report.rankChecks) {
+    if (view.after.xmlStockReplacements !== undefined) {
       const {before,after} = view.stats[engine].top10;
       const retained = view.rows.filter(row => !row.isNew && ['before','after'].every(key =>
         Number.isInteger(row[engine][key]) && row[engine][key] <= 10)).length;
@@ -139,42 +139,6 @@
     </section>`;
   }
 
-  function recheckHTML() {
-    if (!report.rankChecks || !view?.before) return '';
-    const {date,rows} = report.rankChecks;
-    const baseline = new Map(view.rows.map(row => [row.id,row]));
-    const label = (rank,depth) => rank ?? (depth === 10 ? 'Вне топ-10' : `Вне первых ${depth}`);
-    const groups = M.ENGINES.map(engine => {
-      const checks = rows.filter(row => row.engine === engine);
-      if (!checks.length) return '';
-      const title = engine === 'google' ? 'Google' : 'Яндекс';
-      const withHtml = checks.some(row => row.htmlRank !== undefined);
-      const lines = checks.map(item => {
-        const row = baseline.get(item.id);
-        const positions = row[engine];
-        return `<tr><th scope="row">${esc(row.query)}</th>
-          <td>${rankCell(positions.before)}</td><td>${rankCell(positions.after)}</td>
-          <td>${label(item.rank,item.depth)}</td>
-          ${withHtml ? `<td>${item.htmlRank === undefined ? 'Нет замера' : label(item.htmlRank,item.htmlDepth)}</td>` : ''}
-        </tr>`;
-      }).join('');
-      return `<h3>${title}</h3><div class="recheck-scroll" role="region" aria-label="Контроль позиций в ${title}" tabindex="0">
-        <table class="rank-growth-table recheck-table"><thead><tr><th scope="col">Запрос</th>
-          <th scope="col">Топвизор<br>${dateLabel(view.before.date).slice(0,5)}</th>
-          <th scope="col">Топвизор<br>${dateLabel(view.after.date).slice(0,5)}</th>
-          <th scope="col">XMLStock<br>${dateLabel(date).slice(0,5)}</th>
-          ${withHtml ? '<th scope="col">Снимок выдачи</th>' : ''}
-        </tr></thead><tbody>${lines}</tbody></table></div>`;
-    }).join('');
-    const hits = rows.filter(row => row.rank !== null).length;
-    return `<details class="rank-growth-card surface recheck-results">
-      <summary>Повторная проверка позиций · ${dateLabel(date)}</summary>
-      <p>Повторили замеры для запросов, по которым сайт выбыл из топ-10. В ${hits} из ${rows.length} проверок XMLStock нашёл сайт в первой десятке. Каждый запрос проверяли в той поисковой системе, где он потерял позиции.</p>
-      <p>Для Google также сверили обычные результаты на HTML-снимках XMLStock. Рекламу и карты исключили. Состав выдачи может меняться даже в течение дня. Итоги месяца рассчитаны по единому замеру Топвизора.</p>
-      ${groups}
-      <p>Прочерк означает, что Топвизор не обнаружил сайт в пределах проверки. В нескольких снимках было девять обычных результатов.</p>
-    </details>`;
-  }
   function searchClicksHTML() {
     const clicks = report.searchClicks;
     if (!clicks) return '';
@@ -232,15 +196,16 @@
     let intro = report.intro.map(paragraphsHTML).join('');
     if (report.conclusions.length) intro += '<p class="archive-conclusion-title">Выводы</p>' + report.conclusions.map(paragraphsHTML).join('');
     const note = view?.before && !view.metaMatch ? '<p class="metrics-note">Настройки замеров различаются. Динамику не сравниваем.</p>' : '';
-    const scope = report.rankChecks && view?.before
-      ? `<p class="results-period-dates">Топвизор · ${esc(view.after.region)} · смартфоны · ${dateLabel(view.before.date)} и ${dateLabel(view.after.date)}</p>`
+    const scope = view?.before && view.after.xmlStockReplacements !== undefined
+      ? `<p class="results-period-dates">${esc(view.after.region)} · смартфоны · ${dateLabel(view.before.date)} и ${dateLabel(view.after.date)}<br>
+        ${M.monthLabel(view.before.date.slice(0,7),false)} — замер Топвизора. ${M.monthLabel(view.after.date.slice(0,7),false)} — замер Топвизора с проверкой в XMLStock только тех запросов, которые выбыли из топ-10. В ${number(view.after.xmlStockReplacements)} случаях учли более высокую позицию из XMLStock.</p>`
       : '';
     const monthlyHeading = view ? `<header class="results-period-heading"><h2 id="monthly-results-title">Динамика за месяц</h2>${scope}</header>` : '';
     const monthly = report.archive || view ? `<section class="results-monthly"${view ? ' aria-labelledby="monthly-results-title"' : ''}>${monthlyHeading}${engineKpisHTML()}${note}${rankCharts()}</section>` : '';
     const heading = `<div class="results-heading"><h2>Результаты за ${M.monthLabel(state.month).toLowerCase()}</h2>${intro}</div>`;
     const results = report.traffic?.byEngine
-      ? trafficHTML() + monthly + growthHighlightsHTML() + recheckHTML() + cumulativeResultsHTML()
-      : cumulativeResultsHTML() + growthHighlightsHTML() + monthly + recheckHTML() + trafficHTML();
+      ? trafficHTML() + monthly + growthHighlightsHTML() + cumulativeResultsHTML()
+      : cumulativeResultsHTML() + growthHighlightsHTML() + monthly + trafficHTML();
     return heading + results + searchClicksHTML() + (report.archive || view ? queryTableHTML() : pendingHTML('results'));
   }
   function worksHTML() {

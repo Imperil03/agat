@@ -149,7 +149,7 @@
         const checks = report.rankChecks, comparison = rankingsView(report.rankings);
         const validRank = (rank, depth) => Number.isInteger(depth) && depth >= 1 && depth <= 10 &&
           (rank === null || (Number.isInteger(rank) && rank >= 1 && rank <= depth));
-        check(validDate(checks.date) && checks.date >= comparison?.after?.date, `${label}: неверная дата перепроверки.`);
+        check(validDate(checks.date) && checks.date === comparison?.after?.date, `${label}: дата XMLStock должна совпадать с датой Топвизора.`);
         const departures = new Set();
         for (const row of comparison?.rows || []) {
           for (const engine of ENGINES) {

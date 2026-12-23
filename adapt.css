@@ -69,6 +69,29 @@
 @media(max-width:800px){.results-heading p{max-width:none}}
 .results-heading .report-state{font-size:var(--meta-size);color:var(--muted);margin-top:16px}
 .results-heading .archive-conclusion-title{font-weight:600}
+.visits-comparison .traffic-value{margin-top:12px}
+.visits-comparison .traffic-change{margin:8px 0 14px;font-weight:600}
+.visits-comparison .chart-legend{justify-content:flex-start;margin:0 0 14px;flex-wrap:wrap}
+.visits-source{display:grid;grid-template-columns:85px minmax(0,1fr);align-items:center;gap:12px;font-size:15px;font-weight:500}
+.visits-source+.visits-source{margin-top:15px}
+.visits-bar{display:flex;align-items:center;gap:10px;padding-right:35px;line-height:1.35;font-size:14px;font-variant-numeric:tabular-nums}
+.visits-bar i{display:block;flex:none;height:12px;border-radius:3px;background:var(--after)}
+.visits-bar.before i{background:var(--before)}
+.visits-bar.after{font-weight:600}
+.recheck-results summary{font-size:19px;font-weight:600;cursor:pointer}
+.recheck-results p{margin-top:14px;font-size:15px;line-height:1.7}
+.recheck-results h3{margin:26px 0 10px;font-size:19px}
+.recheck-scroll{overflow-x:auto}
+.recheck-table{min-width:650px;margin:0}
+.recheck-table th:first-child{width:44%}
+.recheck-table th,.recheck-table td{padding:12px 8px}
+.recheck-table td{font-size:14px}
+@media(max-width:600px){
+  .visits-source{grid-template-columns:66px minmax(0,1fr);font-size:13px;gap:8px}
+  .visits-comparison .chart-legend{gap:10px;font-size:12px}
+  .visits-comparison .traffic-context,.recheck-results p{font-size:14px}
+  .recheck-results summary{font-size:17px}
+}
 .engine-kpi-metric .archive-change{font-size:var(--meta-size)}
 .archive-chart-note{font-size:var(--meta-size);color:var(--muted);margin-top:10px}
 .table-scroll[data-engine=yandex] .archive-positions{--visible-rank-columns:var(--yandex-columns)}

@@ -73,7 +73,13 @@
     if (!rows.length) return '';
     const improved = view.rows.filter(row => row[engine].change.kind === 'up').length;
     const appeared = view.rows.filter(row => row[engine].change.kind === 'appeared').length;
-    const summary = `${number(improved)} запросов улучшили позиции, ещё ${number(appeared)} появились в выдаче.`;
+    let summary = `${number(improved)} запросов улучшили позиции, ещё ${number(appeared)} появились в выдаче.`;
+    if (report.rankChecks) {
+      const {before,after} = view.stats[engine].top10;
+      const retained = view.rows.filter(row => !row.isNew && ['before','after'].every(key =>
+        Number.isInteger(row[engine][key]) && row[engine][key] <= 10)).length;
+      summary = `Сайт сохранил место в топ-10 по ${number(retained)} из ${number(before)} запросов и вошёл в десятку ещё по ${number(after - retained)}.`;
+    }
     return `<section class="rank-growth-card surface" aria-labelledby="rank-growth-title"><header><h2 id="rank-growth-title">Примеры роста в ${name}</h2><p class="rank-growth-summary">${summary}</p></header><table class="rank-growth-table"><caption class="sr-only">Примеры роста в ${name} за месяц</caption><thead><tr><th scope="col">Запрос</th><th scope="col">Было<br><time datetime="${view.before.date}">${dateLabel(view.before.date).slice(0,5)}</time></th><th scope="col">Стало<br><time datetime="${view.after.date}">${dateLabel(view.after.date).slice(0,5)}</time></th></tr></thead><tbody>${rows.map(row => `<tr><th scope="row">${esc(row.query)}</th><td>${rankCell(row[engine].before)}</td><td class="rank-growth-current">${rankCell(row[engine].after)}</td></tr>`).join('')}</tbody></table></section>`;
   }
   function rankCharts() {
@@ -97,7 +103,77 @@
   }
   function trafficHTML() {
     if (!report.traffic) return '';
+    if (report.traffic.byEngine) return trafficComparisonHTML(report.traffic);
     return `<section class="traffic-card surface"><div><h3>Поисковый трафик</h3><p class="traffic-value">${number(report.traffic.visits)}<span>визитов</span></p><p class="source-label">${esc(report.traffic.sourceLabel || '')}</p>${report.traffic.note ? `<p class="traffic-context">${esc(report.traffic.note)}</p>` : ''}</div></section>`;
+  }
+  function trafficComparisonHTML(traffic) {
+    const {visits,previousVisits,byEngine} = traffic;
+    const scale = Math.max(1,...byEngine.flatMap(row => [row.before,row.after]));
+    const change = visits - previousVisits;
+    const sign = change > 0 ? '+' : '';
+    const unit = {one:'визит',few:'визита',many:'визитов'}[new Intl.PluralRules('ru-RU').select(change)];
+    const percent = previousVisits ? ` (${sign}${number(100 * change / previousVisits)}%)` : '';
+    const dates = (start,end) => `${dateLabel(start).slice(0,5)}–${dateLabel(end).slice(0,5)}`;
+    const previous = dates(traffic.previousFrom,traffic.previousTo);
+    const current = dates(traffic.dateFrom,traffic.dateTo);
+    const bar = (value,period,series) => `<div class="visits-bar ${series}">
+      <span class="sr-only">${period}, визитов — </span>
+      <i aria-hidden="true" style="width:${100 * value / scale}%"></i>
+      <span>${number(value)}</span></div>`;
+    const sources = byEngine.map(item => `<div class="visits-source">
+      <span>${esc(item.label)}</span>
+      <div>${bar(item.before,previous,'before')}${bar(item.after,current,'after')}</div>
+    </div>`).join('');
+    return `<section class="surface traffic-card visits-comparison" aria-labelledby="search-visits">
+      <div>
+        <h3 id="search-visits">Визиты из поиска</h3>
+        <p class="traffic-value">${number(previousVisits)} → ${number(visits)}</p>
+        <p class="traffic-change ${change > 0 ? 'positive' : change < 0 ? 'negative' : 'neutral'}">${sign}${number(change)} ${unit}${percent}</p>
+        <p class="source-label">${esc(traffic.sourceLabel)}</p>
+        <p class="traffic-context">Последний значимый переход с учётом разных устройств. Реклама исключена.</p>
+      </div>
+      <div>
+        <div class="chart-legend"><span><i class="before-key"></i>${previous}</span><span><i></i>${current}</span></div>
+        ${sources}
+      </div>
+    </section>`;
+  }
+
+  function recheckHTML() {
+    if (!report.rankChecks || !view?.before) return '';
+    const {date,rows} = report.rankChecks;
+    const baseline = new Map(view.rows.map(row => [row.id,row]));
+    const label = (rank,depth) => rank ?? (depth === 10 ? 'Вне топ-10' : `Вне первых ${depth}`);
+    const groups = M.ENGINES.map(engine => {
+      const checks = rows.filter(row => row.engine === engine);
+      if (!checks.length) return '';
+      const title = engine === 'google' ? 'Google' : 'Яндекс';
+      const withHtml = checks.some(row => row.htmlRank !== undefined);
+      const lines = checks.map(item => {
+        const row = baseline.get(item.id);
+        const positions = row[engine];
+        return `<tr><th scope="row">${esc(row.query)}</th>
+          <td>${rankCell(positions.before)}</td><td>${rankCell(positions.after)}</td>
+          <td>${label(item.rank,item.depth)}</td>
+          ${withHtml ? `<td>${item.htmlRank === undefined ? 'Нет замера' : label(item.htmlRank,item.htmlDepth)}</td>` : ''}
+        </tr>`;
+      }).join('');
+      return `<h3>${title}</h3><div class="recheck-scroll" role="region" aria-label="Контроль позиций в ${title}" tabindex="0">
+        <table class="rank-growth-table recheck-table"><thead><tr><th scope="col">Запрос</th>
+          <th scope="col">Топвизор<br>${dateLabel(view.before.date).slice(0,5)}</th>
+          <th scope="col">Топвизор<br>${dateLabel(view.after.date).slice(0,5)}</th>
+          <th scope="col">XMLStock<br>${dateLabel(date).slice(0,5)}</th>
+          ${withHtml ? '<th scope="col">Снимок выдачи</th>' : ''}
+        </tr></thead><tbody>${lines}</tbody></table></div>`;
+    }).join('');
+    const hits = rows.filter(row => row.rank !== null).length;
+    return `<details class="rank-growth-card surface recheck-results">
+      <summary>Повторная проверка позиций · ${dateLabel(date)}</summary>
+      <p>Повторили замеры для запросов, по которым сайт выбыл из топ-10. В ${hits} из ${rows.length} проверок XMLStock нашёл сайт в первой десятке. Каждый запрос проверяли в той поисковой системе, где он потерял позиции.</p>
+      <p>Для Google также сверили обычные результаты на HTML-снимках XMLStock. Рекламу и карты исключили. Состав выдачи может меняться даже в течение дня. Итоги месяца рассчитаны по единому замеру Топвизора.</p>
+      ${groups}
+      <p>Прочерк означает, что Топвизор не обнаружил сайт в пределах проверки. В нескольких снимках было девять обычных результатов.</p>
+    </details>`;
   }
   function searchClicksHTML() {
     const clicks = report.searchClicks;
@@ -156,9 +232,16 @@
     let intro = report.intro.map(paragraphsHTML).join('');
     if (report.conclusions.length) intro += '<p class="archive-conclusion-title">Выводы</p>' + report.conclusions.map(paragraphsHTML).join('');
     const note = view?.before && !view.metaMatch ? '<p class="metrics-note">Настройки замеров различаются. Динамику не сравниваем.</p>' : '';
-    const monthlyHeading = view ? `<header class="results-period-heading"><h2 id="monthly-results-title">Динамика за месяц</h2></header>` : '';
+    const scope = report.rankChecks && view?.before
+      ? `<p class="results-period-dates">Топвизор · ${esc(view.after.region)} · смартфоны · ${dateLabel(view.before.date)} и ${dateLabel(view.after.date)}</p>`
+      : '';
+    const monthlyHeading = view ? `<header class="results-period-heading"><h2 id="monthly-results-title">Динамика за месяц</h2>${scope}</header>` : '';
     const monthly = report.archive || view ? `<section class="results-monthly"${view ? ' aria-labelledby="monthly-results-title"' : ''}>${monthlyHeading}${engineKpisHTML()}${note}${rankCharts()}</section>` : '';
-    return `<div class="results-heading"><h2>Результаты за ${M.monthLabel(state.month).toLowerCase()}</h2>${intro}</div>${cumulativeResultsHTML()}${growthHighlightsHTML()}${monthly}${trafficHTML()}${searchClicksHTML()}${report.archive || view ? queryTableHTML() : pendingHTML('results')}`;
+    const heading = `<div class="results-heading"><h2>Результаты за ${M.monthLabel(state.month).toLowerCase()}</h2>${intro}</div>`;
+    const results = report.traffic?.byEngine
+      ? trafficHTML() + monthly + growthHighlightsHTML() + recheckHTML() + cumulativeResultsHTML()
+      : cumulativeResultsHTML() + growthHighlightsHTML() + monthly + recheckHTML() + trafficHTML();
+    return heading + results + searchClicksHTML() + (report.archive || view ? queryTableHTML() : pendingHTML('results'));
   }
   function worksHTML() {
     if (!report.works.length) return pendingHTML('works');

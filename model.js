@@ -145,7 +145,43 @@
         if (report.rankings.before) check(report.rankings.before.date < report.rankings.after.date, `${label}: неверный порядок дат.`);
         if (report.rankings.start) check(report.rankings.start.date <= (report.rankings.before?.date || report.rankings.after.date), `${label}: первый замер позже отчётного периода.`);
       }
-      if (report.traffic) check(Number.isInteger(report.traffic.visits) && report.traffic.visits >= 0, `${label}: неверное число визитов.`);
+      if (report.rankChecks) {
+        const checks = report.rankChecks, comparison = rankingsView(report.rankings);
+        const validRank = (rank, depth) => Number.isInteger(depth) && depth >= 1 && depth <= 10 &&
+          (rank === null || (Number.isInteger(rank) && rank >= 1 && rank <= depth));
+        check(validDate(checks.date) && checks.date >= comparison?.after?.date, `${label}: неверная дата перепроверки.`);
+        const departures = new Set();
+        for (const row of comparison?.rows || []) {
+          for (const engine of ENGINES) {
+            const {before,after} = row[engine];
+            if (Number.isInteger(before) && before <= 10 && (after === null || after > 10)) departures.add(engine + ':' + row.id);
+          }
+        }
+        check(Array.isArray(checks.rows) && checks.rows.length === departures.size, `${label}: неполная перепроверка топ-10.`);
+        for (const item of checks.rows || []) {
+          check(departures.delete(item.engine + ':' + item.id), `${label}: повторная или лишняя строка контроля.`);
+          check(validRank(item.rank,item.depth), `${label}: неверное место в контрольном замере.`);
+          if (own(item,'htmlRank') || own(item,'htmlDepth')) {
+            check(validRank(item.htmlRank,item.htmlDepth), `${label}: неверная позиция на странице выдачи.`);
+          }
+        }
+      }
+      if (report.traffic) {
+        const traffic = report.traffic;
+        const isCount = value => Number.isInteger(value) && value >= 0;
+        check(isCount(traffic.visits), `${label}: неверное число визитов.`);
+        if (traffic.byEngine) {
+          const {previousFrom,previousTo,dateFrom,dateTo,byEngine} = traffic;
+          check([previousFrom,previousTo,dateFrom,dateTo].every(validDate) && previousFrom <= previousTo &&
+            previousTo < dateFrom && dateFrom <= dateTo && dateFrom.slice(0,7) === label && dateTo.slice(0,7) === label &&
+            Date.parse(previousTo) - Date.parse(previousFrom) === Date.parse(dateTo) - Date.parse(dateFrom),
+            `${label}: проверьте периоды сравнения трафика.`);
+          check(Array.isArray(byEngine) && byEngine.length && new Set(byEngine.map(r => r.label)).size === byEngine.length &&
+            byEngine.every(r => r.label && isCount(r.before) && isCount(r.after)) &&
+            byEngine.reduce((sum,r) => sum + r.before,0) === traffic.previousVisits &&
+            byEngine.reduce((sum,r) => sum + r.after,0) === traffic.visits, `${label}: разбивка по поисковым системам расходится с итогом.`);
+        }
+      }
       if (report.searchClicks) {
         const clicks = report.searchClicks;
         check(clicks.sourceLabel === 'Google Search Console' && clicks.property === data.project.website && clicks.searchType === 'web' && clicks.granularity === 'week', `${label}: неверный источник графика кликов.`);

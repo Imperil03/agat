@@ -180,6 +180,24 @@
               `${label}: неверный замер топ-3 Google.`);
           }
         }
+        if (checks.googleDeclines) {
+          const published = new Map((comparison?.rows || []).map(({id,google}) => [id,google.after]));
+          for (const row of [...checks.rows,...(checks.googleTop3 ?? [])]) {
+            if (row.engine === 'google' && Number.isInteger(row.rank) && row.rank < (published.get(row.id) ?? Infinity)) {
+              published.set(row.id,row.rank);
+            }
+          }
+          const declined = new Set((comparison?.rows || []).filter(({id,google}) =>
+            Number.isInteger(google.before) && published.get(id) !== undefined &&
+            (published.get(id) ?? Infinity) > google.before).map(row => row.id));
+          check(Array.isArray(checks.googleDeclines) && checks.googleDeclines.length === declined.size,
+            `${label}: проверены не все снизившиеся запросы Google.`);
+          for (const item of Array.isArray(checks.googleDeclines) ? checks.googleDeclines : []) {
+            check(item.engine === 'google' && declined.delete(item.id) &&
+              validRank(item.rank,item.depth,30) && validRank(item.htmlRank,item.htmlDepth,30),
+              `${label}: неверный результат проверки снизившихся запросов Google.`);
+          }
+        }
       }
       if (report.traffic) {
         const traffic = report.traffic;

@@ -51,6 +51,7 @@
       const renamed = !!(old && current && normalize(old.query) !== normalize(current.query));
       const isNew = !!before && (!old || renamed || ENGINES.every(e => !own(old, e)));
       const row = {id, query:display.query, direction:display.direction || '', isNew, removed:!current};
+      if (current?.googleSource) row.googleSource = current.googleSource;
       for (const engine of ENGINES) {
         const previous = renamed ? undefined : old?.[engine];
         const initial = startMap.get(id);
@@ -180,22 +181,30 @@
               `${label}: неверный замер топ-3 Google.`);
           }
         }
-        if (checks.googleDeclines) {
+        if (checks.googleDeclines || checks.googleLost10) {
           const published = new Map((comparison?.rows || []).map(({id,google}) => [id,google.after]));
           for (const row of [...checks.rows,...(checks.googleTop3 ?? [])]) {
             if (row.engine === 'google' && Number.isInteger(row.rank) && row.rank < (published.get(row.id) ?? Infinity)) {
               published.set(row.id,row.rank);
             }
           }
-          const declined = new Set((comparison?.rows || []).filter(({id,google}) =>
-            Number.isInteger(google.before) && published.get(id) !== undefined &&
-            (published.get(id) ?? Infinity) > google.before).map(row => row.id));
-          check(Array.isArray(checks.googleDeclines) && checks.googleDeclines.length === declined.size,
-            `${label}: проверены не все снизившиеся запросы Google.`);
-          for (const item of Array.isArray(checks.googleDeclines) ? checks.googleDeclines : []) {
-            check(item.engine === 'google' && declined.delete(item.id) &&
-              validRank(item.rank,item.depth,30) && validRank(item.htmlRank,item.htmlDepth,30),
-              `${label}: неверный результат проверки снизившихся запросов Google.`);
+          for (const key of ['googleDeclines','googleLost10']) {
+            const batch = checks[key], top10 = key === 'googleLost10';
+            if (!batch) continue;
+            const eligible = new Set((comparison?.rows || []).filter(({id,google}) =>
+              Number.isInteger(google.before) && published.get(id) !== undefined &&
+              (!top10 || google.before <= 10) && (published.get(id) ?? Infinity) > (top10 ? 10 : google.before)
+            ).map(row => row.id));
+            check(Array.isArray(batch) && batch.length === eligible.size,
+              `${label}: неполная проверка запросов Google.`);
+            for (const item of Array.isArray(batch) ? batch : []) {
+              check(item.engine === 'google' && eligible.delete(item.id) &&
+                validRank(item.rank,item.depth,30) && validRank(item.htmlRank,item.htmlDepth,30) &&
+                (!own(item,'browserRank') || (top10 && Number.isInteger(item.browserRank) && validRank(item.browserRank,10))),
+                `${label}: неверный результат проверки запросов Google.`);
+              const best = Math.min(published.get(item.id) ?? Infinity,item.rank ?? Infinity,item.htmlRank ?? Infinity);
+              if (Number.isFinite(best)) published.set(item.id,best);
+            }
           }
         }
       }

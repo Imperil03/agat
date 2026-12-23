@@ -152,11 +152,12 @@
     }).join('');
     return `<section class="search-clicks-card surface" aria-labelledby="search-clicks-title"><header class="search-clicks-heading"><div><h2 id="search-clicks-title">Клики из Google</h2><p class="source-label">Google Search Console · ${dateLabel(clicks.dateFrom)} — ${dateLabel(clicks.dateTo)}</p></div><p class="search-clicks-total"><strong>${number(clicks.totalClicks)}</strong><span>кликов за период</span></p></header><p class="search-clicks-unit">Клики за неделю · все устройства</p><div class="search-clicks-plot"><div class="search-clicks-axis" aria-hidden="true">${ticks.map(value => `<span>${number(value)}</span>`).join('')}</div><div class="search-clicks-series"><svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">${ticks.map((_,index) => `<line x1="0" x2="1000" y1="${index * 50}" y2="${index * 50}" class="search-clicks-grid"/>`).join('')}<polyline points="${points}" class="search-clicks-line"/></svg>${markers}</div><div class="search-clicks-dates" aria-hidden="true">${positions.map(row => `<time datetime="${row.dateFrom}">${dateLabel(row.dateFrom).slice(0,5)}</time>`).join('')}</div></div></section>`;
   }
-  function rankCell(value, archive = false) {
+  function rankCell(value, archive = false, browser = false) {
     if (value === undefined || (archive && (value === null || value === ''))) return '<span class="rank-missing">Нет замера</span>';
     if (value === null) return '<span class="rank-value rank-out" aria-label="Сайт не найден в результатах проверки">—</span>';
     const numeric = Number(value), band = numeric > 0 && numeric <= 3 ? 'top3' : numeric <= 10 && numeric > 0 ? 'top10' : numeric <= 30 && numeric > 0 ? 'top30' : 'other';
-    return `<span class="rank-value rank-${band}">${archive ? esc(value) : number(value)}</span>`;
+    const source = browser ? ' title="Google на компьютере. Город не определён." aria-description="Google на компьютере. Город не определён."' : '';
+    return `<span class="rank-value rank-${band}"${source}>${archive ? esc(value) : number(value)}</span>`;
   }
   function deltaHTML(change) {
     const labels = {appeared:'Появился',lost:'За пределами',same:'Без изменений',no_data:'Не сравниваем',new:'Новый запрос'};
@@ -185,7 +186,8 @@
     $('query-rows').innerHTML = visible.map((row,rowIndex) => `<tr><th id="query-${rowIndex}" scope="row" class="query-name">${esc(row.query)}</th>${M.ENGINES.map(engine => positionColumns[engine].map((column,i) => {
       const value = row[engine][column.key], change = !archive && column.role === 'after' && row[engine].change;
       const movement = change && ['up','down','appeared','lost','new'].includes(change.kind) ? `<span class="rank-movement">${deltaHTML(change)}</span>` : '';
-      return `<td headers="query-${rowIndex} engine-${engine} rank-${engine}-${column.key}" class="engine-${engine} period-${column.role} ${i === 0 ? 'engine-start' : ''} ${column.role === 'after' ? 'current' : ''}">${rankCell(value,!!archive)}${movement}</td>`;
+      const browser = engine === 'google' && column.role === 'after' && row.googleSource === 'desktop-unlocated';
+      return `<td headers="query-${rowIndex} engine-${engine} rank-${engine}-${column.key}" class="engine-${engine} period-${column.role} ${i === 0 ? 'engine-start' : ''} ${column.role === 'after' ? 'current' : ''}">${rankCell(value,!!archive,browser)}${movement}</td>`;
     }).join('')).join('')}</tr>`).join('');
     $('positions-wrap').hidden = filtered.length === 0; $('query-empty').hidden = filtered.length !== 0;
     $('query-count').textContent = `Показано: ${visible.length} из ${filtered.length}`; $('show-more').hidden = state.limit >= filtered.length;

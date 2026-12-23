@@ -147,7 +147,7 @@
       }
       if (report.rankChecks) {
         const checks = report.rankChecks, comparison = rankingsView(report.rankings);
-        const validRank = (rank, depth) => Number.isInteger(depth) && depth >= 1 && depth <= 10 &&
+        const validRank = (rank, depth, max = 10) => Number.isInteger(depth) && depth >= 1 && depth <= max &&
           (rank === null || (Number.isInteger(rank) && rank >= 1 && rank <= depth));
         check(validDate(checks.date) && checks.date === comparison?.after?.date, `${label}: дата XMLStock должна совпадать с датой Топвизора.`);
         const departures = new Set();
@@ -163,6 +163,21 @@
           check(validRank(item.rank,item.depth), `${label}: неверное место в контрольном замере.`);
           if (own(item,'htmlRank') || own(item,'htmlDepth')) {
             check(validRank(item.htmlRank,item.htmlDepth), `${label}: неверная позиция на странице выдачи.`);
+          }
+        }
+        if (checks.googleTop3) {
+          // The second check starts from the previously published, already corrected top ten.
+          const first = new Map((checks.rows || []).filter(r => r.engine === 'google').map(r => [r.id,r.rank]));
+          const lost = new Set();
+          for (const {id,google} of comparison?.rows || []) {
+            const current = first.get(id) ?? google.after;
+            if (Number.isInteger(google.before) && google.before <= 3 && (current === null || current > 3)) lost.add(id);
+          }
+          check(Array.isArray(checks.googleTop3) && checks.googleTop3.length === lost.size,
+            `${label}: неполная перепроверка топ-3 Google.`);
+          for (const item of checks.googleTop3) {
+            check(item.engine === 'google' && lost.delete(item.id) && item.depth >= 3 && validRank(item.rank,item.depth,30),
+              `${label}: неверный замер топ-3 Google.`);
           }
         }
       }

@@ -7,7 +7,6 @@
 @media(max-width:600px){.report-nav{gap:4px}.report-nav .tabs{display:flex;flex:1;min-width:0}.report-nav .tabs button{flex:1}.direct-report-link{padding:13px 8px;font-size:14px;white-space:normal;text-align:center;gap:4px}.direct-report-link svg{width:14px;height:14px}}
 .results-period-heading{margin:0 0 24px}
 .results-period-heading h2{font-size:28px;line-height:1.4}
-.results-period-dates{font-size:14px;line-height:1.7;color:var(--muted);margin-top:10px}
 .results-period-note{max-width:85ch;font-size:14px;line-height:1.8;color:var(--muted);margin-top:12px}
 .rank-growth-card{padding:32px 36px;margin-bottom:40px;min-width:0}
 .rank-growth-card h2{font-size:26px;line-height:1.4}
@@ -70,7 +69,7 @@
 .results-heading .report-state{font-size:var(--meta-size);color:var(--muted);margin-top:16px}
 .results-heading .archive-conclusion-title{font-weight:600}
 .visits-comparison .traffic-value{margin-top:12px}
-.visits-comparison .traffic-change{margin:8px 0 14px;font-weight:600}
+.visits-comparison .traffic-change{margin:8px 0 0;font-weight:600}
 .visits-comparison .chart-legend{justify-content:flex-start;margin:0 0 14px;flex-wrap:wrap}
 .visits-source{display:grid;grid-template-columns:85px minmax(0,1fr);align-items:center;gap:12px;font-size:15px;font-weight:500}
 .visits-source+.visits-source{margin-top:15px}
@@ -81,7 +80,6 @@
 @media(max-width:600px){
   .visits-source{grid-template-columns:66px minmax(0,1fr);font-size:13px;gap:8px}
   .visits-comparison .chart-legend{gap:10px;font-size:12px}
-  .visits-comparison .traffic-context{font-size:14px}
 }
 .engine-kpi-metric .archive-change{font-size:var(--meta-size)}
 .archive-chart-note{font-size:var(--meta-size);color:var(--muted);margin-top:10px}
